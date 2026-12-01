@@ -670,3 +670,21 @@ h1 span.glitch {
     #runner-canvas { height: 220px; }
     .game-wrap { padding: 18px; }
 }
+
+.status[style*="--c"]::before { background: var(--c); box-shadow: 0 0 13px var(--c); }
+
+.play-btn,
+.section a.play-btn:not(.top-menu-container) {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 8px;
+    padding: 13px 24px;
+    border-radius: 14px;
+    color: #fff;
+    text-decoration: none;
+    background: linear-gradient(135deg, var(--accent-bright), var(--accent-color));
+    box-shadow: 0 10px 30px rgba(184,0,24,.3);
+    transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.play-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 36px rgba(239,23,52,.4); color: #fff; }

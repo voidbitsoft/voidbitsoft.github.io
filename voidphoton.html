@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VoidPhoton | VoidBit Software</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<style>
+@font-face{font-family:font1;src:url(font1.ttf) format("truetype")}
+:root{--bg:#050506;--panel:#0d0d11;--line:rgba(255,255,255,.1);--fg:#f5f5f7;--muted:#9a9aa3;--red:#ef1734;--deep:#b80018;--cy:#6ee7ff;--vi:#b58cff;--am:#ffc24a;color-scheme:dark;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 80% 0,rgba(184,0,24,.18),transparent 30rem),var(--bg);color:var(--fg);font-family:font1,ui-monospace,monospace}
+.wrap{max-width:1100px;margin:0 auto;padding:18px 16px 40px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:28px;margin:0;font-weight:600;letter-spacing:-.01em}
+.back{color:var(--muted);text-decoration:none;font-size:14px;padding:6px 12px;border:1px solid var(--line);border-radius:10px}.back:hover{color:#fff;border-color:var(--red)}
+.chips{display:flex;gap:6px;margin-left:auto}
+.chip{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font:inherit;cursor:pointer}
+.chip.on{border-color:var(--red);color:#fff;background:rgba(184,0,24,.35)}
+.chip.done{color:var(--cy)}
+.chip:disabled{opacity:.3;cursor:not-allowed}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px}
+.board{align-self:start;border:1px solid rgba(239,23,52,.25);border-radius:20px;background:var(--panel);padding:10px;box-shadow:0 0 60px rgba(184,0,24,.1)}
+canvas{display:block;width:100%;aspect-ratio:3/2;border-radius:14px;background:#060608;touch-action:manipulation;cursor:pointer}
+.side{border:1px solid var(--line);border-radius:20px;background:var(--panel);padding:18px;display:flex;flex-direction:column;gap:14px}
+h2{margin:0;font-size:22px}
+p{margin:0;color:#c9c9d0;line-height:1.55;font-size:15px}
+.goal{border-left:2px solid var(--red);padding-left:10px;color:#fff}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tool{display:flex;justify-content:space-between;align-items:center;padding:9px 11px;border-radius:12px;border:1px solid var(--line);background:#121217;color:var(--fg);font:inherit;font-size:14px;cursor:pointer}
+.tool.on{border-color:var(--red);background:rgba(184,0,24,.25)}
+.tool:disabled{opacity:.35;cursor:not-allowed}
+.tool b{color:var(--muted);font-weight:400}
+.bar{margin:6px 0}
+.bar div.l{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+.bar div.t{position:relative;height:10px;border-radius:6px;background:#17171d;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--deep),var(--red));width:0;transition:width .3s}
+.bar s{position:absolute;top:0;bottom:0;width:2px;background:#fff;opacity:.7}
+.row{display:flex;gap:8px}
+.btn{flex:1;padding:11px;border-radius:12px;border:1px solid var(--line);background:#121217;color:var(--fg);font:inherit;cursor:pointer}
+.btn.go{background:linear-gradient(135deg,var(--red),var(--deep));border-color:transparent;font-weight:600}
+.win{display:none;border:1px solid var(--cy);border-radius:14px;padding:12px;background:rgba(110,231,255,.08)}
+.win.show{display:block}
+.win p{color:#dff8ff;margin-bottom:10px}
+.hint{font-size:12px;color:var(--muted)}
+button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+@media(max-width:860px){.main{grid-template-columns:1fr}.chips{margin-left:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#ef1734" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h28L17 31zM17 14V31M3 6l14 8 14-8"/></svg>
+<h1>VoidPhoton</h1>
+<a class="back" href="project-voidphoton">← VoidBit</a>
+<div class="chips" id="chips"></div>
+</header>
+<div class="main">
+<div class="board"><canvas id="c"></canvas></div>
+<div class="side">
+<div><h2 id="ttl"></h2></div>
+<p id="txt"></p>
+<p class="goal" id="goal"></p>
+<div class="tools" id="tools"></div>
+<div id="bars"></div>
+<div class="row"><button class="btn go" id="run">Trimite fotonul</button><button class="btn" id="rst">Resetează</button></div>
+<div class="win" id="win"><p id="learn"></p><button class="btn go" id="next" style="width:100%">Nivelul următor</button></div>
+<div class="hint">Click pe o piesă pusă de tine o rotește sau îi schimbă faza. Click dreapta o șterge.</div>
+</div>
+</div>
+</div>
+<script>
+(()=>{
+const DX=[1,0,-1,0],DY=[0,1,0,-1],COLS=9,ROWS=6;
+const MIR=[[3,2,1,0],[1,0,3,2]]; // o=0 '/', o=1 '\'
+const IFM=[[1,1,'b',1],[1,4,'m',1],[6,1,'m',1],[6,4,'b',1],[7,4,'A'],[6,5,'B']];
+const LV=[
+{n:'Suprapunere',t:'Un foton care întâlnește un divizor de fascicul nu alege o parte: le ia pe amândouă, cu probabilități. Atenție la orientarea divizorului.',g:'Trimite jumătate din foton în A și jumătate în B.',s:[0,2,0],f:[[8,2,'A'],[4,0,'B']],v:{b:1},w:{A:.45,B:.45},l:'Superpoziție: fotonul nu este într-un singur loc. Are probabilități pentru fiecare drum, iar la măsurare vezi doar unul.'},
+{n:'Oglinzi',t:'Oglinzile nu schimbă fotonul, doar direcția lui. Ocolește zidul.',g:'Du tot fotonul în A.',s:[0,1,0],f:[[5,1,'#'],[8,4,'A']],v:{m:3},w:{A:.99},l:'O oglindă schimbă doar direcția. Ai nevoie de ele ca să construiești experimente reale.'},
+{n:'Interferență',t:'Două drumuri se întâlnesc la al doilea divizor. Undele se adună sau se anulează, în funcție de fază. Acum tot fotonul ajunge în A.',g:'Mută tot fotonul în B cu un defazor pe unul dintre brațe.',s:[0,1,0],f:IFM,v:{p:1},w:{B:.99},l:'Interferență: nu ai schimbat divizoarele, doar faza unui drum, iar fotonul a trecut complet în alt detector.'},
+{n:'Construiește-l',t:'Fără ajutor: două drumuri, două divizoare, două oglinzi și un defazor. Gândește-te la forma unui pătrat.',g:'Tot fotonul în B.',s:[0,1,0],f:[[7,4,'A'],[6,5,'B']],v:{b:2,m:2,p:1},w:{B:.99},l:'Ai construit un interferometru Mach–Zehnder, baza a mii de experimente reale.'},
+{n:'Observatorul',t:'Dacă măsori pe unde trece fotonul, îl obligi să aleagă. Interferometrul e reglat perfect, deci tot fotonul ajunge în A.',g:'Pune observatorul ca fotonul să ajungă ~50% în A și ~50% în B.',s:[0,1,0],f:IFM,v:{o:1},w:{A:.45,B:.45},l:'Observația distruge interferența. Dacă afli pe unde a mers fotonul, el nu mai este în superpoziție.'},
+{n:'Tunelare',t:'Fiecare barieră lasă să treacă doar 20% din foton. Între ele însă, fotonul se reflectă înainte și înapoi și undele se pot aduna.',g:'Reglează defazorul din mijloc până când trece 99% prin ambele bariere.',s:[0,2,0],f:[[2,2,'T'],[6,2,'T'],[8,2,'A']],v:{p:1},w:{A:.99},l:'Tunelare rezonantă: prin două bariere, fotonul trece complet dacă faza e potrivită. Așa funcționează și diodele tunel.'}
+];
+const NAMES={m:'Oglindă',b:'Divizor',p:'Defazor',o:'Observator',x:'Șterge'};
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let li=0,map,tool,res,anim=null,cs=60,done=0;
+try{done=parseInt(localStorage.getItem('vp_done')||'0',10)||0}catch(e){}
+const $=id=>document.getElementById(id);
+const K=(x,y)=>x+','+y;
+
+function load(i){
+ li=i;const L=LV[i];map=new Map();
+ L.f.forEach(([x,y,t,o])=>map.set(K(x,y),{t,o:o||0,p:0,fix:1}));
+ map.set(K(L.s[0],L.s[1]),{t:'S',fix:1});
+ tool=Object.keys(L.v)[0];anim=null;
+ $('ttl').textContent=(i+1)+'. '+L.n;$('txt').textContent=L.t;$('goal').textContent=L.g;
+ $('win').classList.remove('show');
+ $('bars').innerHTML=Object.keys(L.w).map(d=>`<div class="bar"><div class="l"><span>Detector ${d}</span><span id="pv${d}">0%</span></div><div class="t"><i id="pb${d}"></i><s style="left:${L.w[d]*100}%"></s></div></div>`).join('');
+ buildChips();buildTools();recompute();
+}
+function used(t){let n=0;map.forEach(c=>{if(!c.fix&&c.t===t)n++});return n}
+function buildTools(){
+ const L=LV[li];
+ $('tools').innerHTML=Object.keys(L.v).concat('x').map(t=>{
+  const left=t==='x'?'':L.v[t]-used(t);
+  return `<button class="tool${t===tool?' on':''}" data-t="${t}" ${t!=='x'&&left<=0&&t!==tool?'disabled':''}>${NAMES[t]}<b>${left}</b></button>`}).join('');
+ document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>{tool=b.dataset.t;buildTools()});
+}
+function buildChips(){
+ $('chips').innerHTML=LV.map((_,i)=>`<button class="chip${i===li?' on':''}${i<done?' done':''}" data-i="${i}" ${i>done?'disabled':''}>${i+1}</button>`).join('');
+ document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>load(+b.dataset.i));
+}
+
+// ---- fizica: un foton, amplitudini complexe ----
+function simulate(){
+ const L=LV[li],T=.2,r2=Math.SQRT1_2;
+ let st=new Map(),frames=[],edges=new Map(),det={A:new Map(),B:new Map()};
+ const put=(m,x,y,d,tag,re,im)=>{const k=x+','+y+','+d+','+tag;const s=m.get(k);if(s){s.re+=re;s.im+=im}else m.set(k,{x,y,d,tag,re,im})};
+ put(st,L.s[0],L.s[1],L.s[2],'',1,0);
+ for(let step=0;step<220&&st.size;step++){
+  const arr=[...st.values()];
+  frames.push(arr);
+  const nx=new Map();let tot=0;
+  for(const s of arr){
+   const p=s.re*s.re+s.im*s.im;if(p<1e-9)continue;
+   const ek=s.x+','+s.y+','+s.d;const e=edges.get(ek)||{x:s.x,y:s.y,d:s.d,f:0,k:step};e.f+=p;edges.set(ek,e);
+   const x=s.x+DX[s.d],y=s.y+DY[s.d];
+   if(x<0||y<0||x>=COLS||y>=ROWS)continue;
+   const c=map.get(K(x,y));
+   const out=(d,a,b,tag)=>{put(nx,x,y,d,tag===undefined?s.tag:tag,a,b);tot+=a*a+b*b};
+   if(!c)out(s.d,s.re,s.im);
+   else if(c.t==='m')out(MIR[c.o][s.d],s.re,s.im);
+   else if(c.t==='b'){out(s.d,s.re*r2,s.im*r2);out(MIR[c.o][s.d],-s.im*r2,s.re*r2)}
+   else if(c.t==='p'){const a=c.p*Math.PI/2,co=Math.cos(a),si=Math.sin(a);out(s.d,s.re*co-s.im*si,s.re*si+s.im*co)}
+   else if(c.t==='o')out(s.d,s.re,s.im,s.tag+';'+x+y);
+   else if(c.t==='T'){const t=Math.sqrt(T),r=Math.sqrt(1-T);out(s.d,s.re*t,s.im*t);out((s.d+2)%4,-s.im*r,s.re*r)}
+   else if(c.t==='A'||c.t==='B'){const m=det[c.t],q=m.get(s.tag)||{re:0,im:0};q.re+=s.re;q.im+=s.im;m.set(s.tag,q)}
+  }
+  st=nx;if(tot<1e-6)break;
+ }
+ const pr={};for(const d of['A','B']){let t=0;det[d].forEach(q=>t+=q.re*q.re+q.im*q.im);pr[d]=t}
+ return{frames,edges:[...edges.values()],pr};
+}
+function recompute(){
+ res=simulate();const L=LV[li];let ok=true;
+ for(const d in L.w){const p=res.pr[d];$('pv'+d).textContent=Math.round(p*100)+'%';$('pb'+d).style.width=p*100+'%';if(p<L.w[d]-1e-6)ok=false}
+ buildTools();
+ if(ok){$('learn').textContent=L.l;$('win').classList.add('show');$('next').style.display=li<LV.length-1?'block':'none';
+  if(li+1>done){done=li+1;try{localStorage.setItem('vp_done',done)}catch(e){}buildChips()}}
+ else $('win').classList.remove('show');
+}
+
+// ---- desen ----
+function fit(){
+ const r=cv.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
+ if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);cs=r.width/COLS;return r;
+}
+function glow(c,b){ctx.shadowColor=c;ctx.shadowBlur=b}
+function piece(x,y,c){
+ const cx=(x+.5)*cs,cy=(y+.5)*cs,r=cs*.36;
+ ctx.save();ctx.globalAlpha=c.fix?.8:1;ctx.lineCap='round';
+ if(!c.fix&&c.t!=='S'){ctx.fillStyle='rgba(239,23,52,.09)';ctx.fillRect(x*cs+3,y*cs+3,cs-6,cs-6)}
+ if(c.t==='m'||c.t==='b'){
+  const d=c.o?1:-1;ctx.strokeStyle=c.t==='m'?'#fff':'#6ee7ff';ctx.lineWidth=3.5;
+  if(c.t==='b')ctx.setLineDash([5,4]);glow(ctx.strokeStyle,8);
+  ctx.beginPath();ctx.moveTo(cx-r,cy-d*r);ctx.lineTo(cx+r,cy+d*r);ctx.stroke();
+ }else if(c.t==='p'){
+  ctx.strokeStyle='#b58cff';ctx.lineWidth=2.5;glow('#b58cff',8);ctx.beginPath();ctx.arc(cx,cy,r*.9,0,7);ctx.stroke();
+  ctx.shadowBlur=0;ctx.fillStyle='#e6d8ff';ctx.font=`${cs*.24}px font1,monospace`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(c.p*90+'°',cx,cy);
+ }else if(c.t==='o'){
+  ctx.strokeStyle='#ffc24a';ctx.lineWidth=2.5;glow('#ffc24a',8);
+  ctx.beginPath();ctx.ellipse(cx,cy,r,r*.55,0,0,7);ctx.stroke();ctx.fillStyle='#ffc24a';ctx.beginPath();ctx.arc(cx,cy,r*.22,0,7);ctx.fill();
+ }else if(c.t==='T'){
+  ctx.fillStyle='rgba(255,255,255,.18)';ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.fillRect(cx-cs*.07,y*cs+cs*.1,cs*.14,cs*.8);ctx.strokeRect(cx-cs*.07,y*cs+cs*.1,cs*.14,cs*.8);
+ }else if(c.t==='#'){
+  ctx.fillStyle='#1b1b22';ctx.fillRect(x*cs+2,y*cs+2,cs-4,cs-4);ctx.strokeStyle='#33333d';ctx.strokeRect(x*cs+2,y*cs+2,cs-4,cs-4);
+ }else if(c.t==='A'||c.t==='B'){
+  const p=res?res.pr[c.t]:0;
+  const g=ctx.createRadialGradient(cx,cy,0,cx,cy,r*1.3);g.addColorStop(0,`rgba(239,23,52,${.15+.85*p})`);g.addColorStop(1,'rgba(239,23,52,0)');
+  ctx.fillStyle=g;ctx.fillRect(x*cs,y*cs,cs,cs);
+  ctx.strokeStyle='#fff';ctx.lineWidth=2;glow('#ef1734',6+14*p);ctx.beginPath();ctx.arc(cx,cy,r*.85,0,7);ctx.stroke();
+  ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.font=`${cs*.34}px font1,monospace`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(c.t,cx,cy+1);
+ }else if(c.t==='S'){
+  const d=LV[li].s[2];ctx.fillStyle='#ef1734';glow('#ef1734',14);ctx.beginPath();ctx.arc(cx,cy,r*.55,0,7);ctx.fill();
+  ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+DX[d]*r*1.1,cy+DY[d]*r*1.1);ctx.stroke();
+ }
+ ctx.restore();
+}
+function frame(now){
+ const r=fit();ctx.clearRect(0,0,r.width,r.height);
+ ctx.fillStyle='rgba(255,255,255,.07)';
+ for(let x=0;x<COLS;x++)for(let y=0;y<ROWS;y++)ctx.fillRect((x+.5)*cs-1,(y+.5)*cs-1,2,2);
+ let k=1e9,fr=0;
+ if(anim){
+  const t=(now-anim.t0)/1000*anim.sp;k=Math.floor(t);fr=t-k;
+  if(k>=Math.min(res.frames.length,anim.max)){anim=null;k=1e9}
+ }
+ ctx.save();ctx.lineCap='round';
+ for(const e of res.edges){
+  if(e.k>k)continue;
+  const a=Math.min(1,e.f);
+  ctx.strokeStyle=`rgba(239,23,52,${.18+.7*Math.sqrt(a)})`;ctx.lineWidth=2+5*Math.sqrt(a);glow('#ef1734',10*a+2);
+  ctx.beginPath();ctx.moveTo((e.x+.5)*cs,(e.y+.5)*cs);ctx.lineTo((e.x+.5+DX[e.d])*cs,(e.y+.5+DY[e.d])*cs);ctx.stroke();
+ }
+ ctx.restore();
+ map.forEach((c,key)=>{const [x,y]=key.split(',').map(Number);piece(x,y,c)});
+ if(anim&&k<res.frames.length){
+  for(const s of res.frames[k]){
+   const a=Math.hypot(s.re,s.im);if(a<.02)continue;
+   const px=(s.x+.5+DX[s.d]*fr)*cs,py=(s.y+.5+DY[s.d]*fr)*cs,rr=cs*(.08+.2*a);
+   const g=ctx.createRadialGradient(px,py,0,px,py,rr*2);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.35,'rgba(239,23,52,.85)');g.addColorStop(1,'rgba(239,23,52,0)');
+   ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,rr*2,0,7);ctx.fill();
+   const an=Math.atan2(s.im,s.re);ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px+Math.cos(an)*rr*2,py+Math.sin(an)*rr*2);ctx.stroke();
+  }
+ }
+ requestAnimationFrame(frame);
+}
+
+// ---- interacțiune ----
+function cell(e){const r=cv.getBoundingClientRect();return[Math.floor((e.clientX-r.left)/r.width*COLS),Math.floor((e.clientY-r.top)/r.height*ROWS)]}
+cv.addEventListener('pointerdown',e=>{
+ if(e.button===2)return;
+ const[x,y]=cell(e),k=K(x,y),c=map.get(k),L=LV[li];
+ if(x<0||y<0||x>=COLS||y>=ROWS)return;
+ if(c){
+  if(c.fix)return;
+  if(tool==='x'){map.delete(k)}
+  else if(c.t==='m'||c.t==='b')c.o^=1;
+  else if(c.t==='p')c.p=(c.p+1)%4;
+ }else if(tool&&tool!=='x'&&L.v[tool]-used(tool)>0){
+  map.set(k,{t:tool,o:0,p:0});
+ }else return;
+ anim=null;recompute();
+});
+cv.addEventListener('contextmenu',e=>{e.preventDefault();const[x,y]=cell(e),c=map.get(K(x,y));if(c&&!c.fix){map.delete(K(x,y));anim=null;recompute()}});
+$('run').onclick=()=>{anim={t0:performance.now(),sp:9,max:90}};
+$('rst').onclick=()=>load(li);
+$('next').onclick=()=>load(Math.min(li+1,LV.length-1));
+load(Math.min(done,LV.length-1));
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
