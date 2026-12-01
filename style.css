@@ -114,7 +114,20 @@ button:focus-visible {
     width: 46px;
     height: 46px;
     object-fit: contain;
-    /* The original logo asset is used untouched. */
+    transition: transform .5s cubic-bezier(.2,.7,.3,1), filter .3s ease;
+    filter: drop-shadow(0 0 6px rgba(239,23,52,.35));
+}
+
+.top-menu-container:first-child:hover .top-menu-logo {
+    transform: rotate(-12deg) scale(1.08);
+    filter: drop-shadow(0 0 12px rgba(239,23,52,.7));
+}
+
+.top-menu-brand {
+    margin-left: 10px;
+    font-size: 18px;
+    letter-spacing: .01em;
+    color: #f5f5f7;
 }
 
 .top-menu-item {
@@ -151,8 +164,7 @@ button:focus-visible {
     color: #d7d7dc;
     background: rgba(184,0,24,.08);
     font-size: 13px;
-    letter-spacing: .13em;
-    text-transform: uppercase;
+    letter-spacing: .02em;
 }
 
 .eyebrow::before {
@@ -162,6 +174,7 @@ button:focus-visible {
     border-radius: 50%;
     background: var(--accent-bright);
     box-shadow: 0 0 16px var(--accent-bright);
+    animation: pulse 2.4s ease-in-out infinite;
 }
 
 h1 {
@@ -201,7 +214,9 @@ h1 {
     padding: 25px;
     border: 1px solid var(--line);
     border-radius: 22px;
-    background: linear-gradient(145deg, rgba(255,255,255,.045), rgba(255,255,255,.018));
+    background:
+        radial-gradient(260px circle at var(--mx, 50%) var(--my, 0%), rgba(239,23,52,.16), transparent 70%),
+        linear-gradient(145deg, rgba(255,255,255,.045), rgba(255,255,255,.018));
     box-shadow: var(--shadow);
     transition: transform .28s cubic-bezier(.2,.7,.3,1), border-color .28s ease, background .28s ease;
 }
@@ -251,8 +266,8 @@ h1 {
 .card-kicker {
     color: #777780;
     font-size: 11px;
-    letter-spacing: .16em;
-    text-transform: uppercase;
+    letter-spacing: .04em;
+    text-transform: none;
 }
 
 .card-title {
@@ -321,7 +336,9 @@ li::marker {
     padding: 20px 24px;
     border: 1px solid var(--line);
     border-radius: 20px;
-    background: linear-gradient(145deg, rgba(255,255,255,.045), rgba(255,255,255,.018));
+    background:
+        radial-gradient(320px circle at var(--mx, 50%) var(--my, 0%), rgba(239,23,52,.14), transparent 70%),
+        linear-gradient(145deg, rgba(255,255,255,.045), rgba(255,255,255,.018));
     transition: transform .25s cubic-bezier(.2,.7,.3,1), border-color .25s ease;
 }
 
@@ -443,7 +460,8 @@ li::marker {
     }
 
     .top-menu-item { font-size: 14px; }
-    .top-menu-logo { width: 40px; height: 40px; }
+    .top-menu-logo { width: 36px; height: 36px; }
+    .top-menu-brand { display: none; }
 
     .page {
         width: min(100% - 28px, 1120px);
@@ -469,4 +487,186 @@ li::marker {
         from { opacity: 0; transform: translateY(16px); }
         to { opacity: 1; transform: translateY(0); }
     }
+}
+
+
+/* ---------- v2: tetrahedron hero, footer logo, polish ---------- */
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .35; }
+}
+
+.hero-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+    align-items: center;
+    gap: 24px;
+}
+
+.hero-art {
+    position: relative;
+    justify-self: end;
+    width: min(100%, 430px);
+    aspect-ratio: 1;
+}
+
+.hero-art::before {
+    content: "";
+    position: absolute;
+    inset: 8%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(239,23,52,.2), transparent 68%);
+    filter: blur(14px);
+}
+
+.hero-art canvas {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.hero-split .hero-grid { grid-column: 1 / -1; }
+
+h1 span.glitch {
+    position: relative;
+}
+
+.footer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+}
+
+.footer-logo {
+    height: 85px;
+    width: auto;
+    image-rendering: pixelated;
+    opacity: .92;
+    filter: drop-shadow(0 0 14px rgba(239,23,52,.35));
+}
+
+.section {
+    background:
+        linear-gradient(180deg, rgba(239,23,52,.05), transparent 120px),
+        rgba(10,10,13,.62);
+}
+
+.section h2, .project-card-title { letter-spacing: -.02em; }
+
+@media (max-width: 860px) {
+    .hero-split { grid-template-columns: 1fr; }
+    .hero-art { justify-self: center; width: min(78%, 300px); order: -1; }
+}
+
+/* ---------- Void Runner (404 game) ---------- */
+
+.game-wrap {
+    position: relative;
+    margin-top: 35px;
+    padding: 26px;
+    border: 1px solid rgba(239,23,52,.22);
+    border-radius: 28px;
+    background:
+        radial-gradient(circle at 50% 0%, rgba(239,23,52,.1), transparent 60%),
+        rgba(10,10,13,.7);
+    box-shadow: var(--shadow), 0 0 60px rgba(184,0,24,.08);
+}
+
+.game-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.game-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 18px;
+    color: #f5f5f7;
+}
+
+.game-title img { width: 24px; height: 24px; }
+
+.game-scores { display: flex; gap: 10px; }
+
+.game-chip {
+    min-width: 96px;
+    padding: 7px 13px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: rgba(255,255,255,.03);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.25;
+}
+
+.game-chip b {
+    display: block;
+    color: #fff;
+    font-size: 20px;
+    font-variant-numeric: tabular-nums;
+}
+
+.game-chip.hot b { color: var(--accent-bright); }
+
+.game-canvas-holder { position: relative; }
+
+#runner-canvas {
+    display: block;
+    width: 100%;
+    height: 260px;
+    border-radius: 18px;
+    border: 1px solid rgba(239,23,52,.25);
+    background: #060608;
+    touch-action: none;
+    cursor: pointer;
+}
+
+.game-overlay-msg {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-align: center;
+    color: #f5f5f7;
+    background: rgba(5,5,6,.6);
+    border-radius: 18px;
+    pointer-events: none;
+}
+
+.game-overlay-msg .big {
+    font-size: clamp(24px, 4vw, 34px);
+    letter-spacing: -.02em;
+}
+
+.game-overlay-msg .sub {
+    padding: 8px 16px;
+    border: 1px solid rgba(239,23,52,.45);
+    border-radius: 999px;
+    background: rgba(184,0,24,.18);
+    color: #ffd7dc;
+    font-size: 14px;
+    animation: pulse 1.8s ease-in-out infinite;
+}
+
+.game-hint {
+    margin-top: 14px;
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+}
+
+@media (max-width: 760px) {
+    #runner-canvas { height: 220px; }
+    .game-wrap { padding: 18px; }
 }

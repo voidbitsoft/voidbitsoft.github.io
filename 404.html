@@ -7,77 +7,10 @@
     <title>404 | VoidBit Software</title>
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <link rel="stylesheet" href="/style.css">
-    <style>
-        .game-wrap {
-            margin-top: 35px;
-            padding: 28px;
-            border: 1px solid var(--line);
-            border-radius: 28px;
-            background: rgba(10,10,13,.62);
-            box-shadow: var(--shadow);
-        }
-        .game-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin-bottom: 16px;
-        }
-        .game-title {
-            font-size: 15px;
-            letter-spacing: .1em;
-            text-transform: uppercase;
-            color: #a9a9b0;
-        }
-        .game-scores {
-            display: flex;
-            gap: 18px;
-            font-size: 14px;
-            color: #c7c7cd;
-        }
-        .game-scores b { color: var(--accent-bright); }
-        #runner-canvas {
-            display: block;
-            width: 100%;
-            height: 220px;
-            border-radius: 18px;
-            background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,0) 40%), #0b0b0e;
-            border: 1px solid var(--line);
-            touch-action: none;
-            cursor: pointer;
-        }
-        .game-hint {
-            margin-top: 14px;
-            color: var(--muted);
-            font-size: 13px;
-            text-align: center;
-        }
-        .game-overlay-msg {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            text-align: center;
-            color: #f5f5f7;
-            background: rgba(5,5,6,.55);
-            border-radius: 18px;
-            pointer-events: none;
-        }
-        .game-overlay-msg span.big {
-            font-size: 22px;
-            font-weight: 600;
-            letter-spacing: -.01em;
-        }
-        .game-canvas-holder { position: relative; }
-    </style>
 </head>
 <body>
     <nav class="top-menu">
-        <a class="top-menu-container" href="/"><img src="/voidbit_logo.png" class="top-menu-logo" alt="VoidBit"></a>
+        <a class="top-menu-container" href="/"><img src="/voidbit_mark.png" class="top-menu-logo" alt="VoidBit"><span class="top-menu-brand">VoidBit</span></a>
         <a class="top-menu-container" href="/"><span class="top-menu-item">Home</span></a>
         <a class="top-menu-container" href="/projects"><span class="top-menu-item">Projects</span></a>
         <a class="top-menu-container" href="/about"><span class="top-menu-item">About Us</span></a>
@@ -85,24 +18,27 @@
     <main class="page">
 
 <section class="hero" style="min-height:50vh;padding-bottom:20px">
-    <div class="eyebrow">ERROR 404</div>
+    <div class="eyebrow">Error 404</div>
     <h1>Page <span>not found</span></h1>
     <p class="hero-subtitle">The page you're looking for doesn't exist here. While you're here, though — try the game below.</p>
 </section>
 
 <section class="game-wrap">
     <div class="game-header">
-        <div class="game-title">Void Runner</div>
-        <div class="game-scores">Score: <b id="score-val">0</b> &nbsp;·&nbsp; Best: <b id="best-val">0</b></div>
+        <div class="game-title"><img src="/voidbit_mark.png" alt="">Void Runner</div>
+        <div class="game-scores">
+            <div class="game-chip">Score<b id="score-val">0</b></div>
+            <div class="game-chip hot">Best<b id="best-val">0</b></div>
+        </div>
     </div>
     <div class="game-canvas-holder">
         <canvas id="runner-canvas"></canvas>
         <div class="game-overlay-msg" id="overlay-msg" style="display:none"></div>
     </div>
-    <p class="game-hint">Space / Up / Tap to jump. Hold to jump higher.</p>
+    <p class="game-hint">Space, Up or tap to jump. Hold to jump higher.</p>
 </section>
 
-        <footer class="footer">VoidBit Software · Software development &amp; experimentation</footer>
+        <footer class="footer"><img src="/voidbit_logo.png" class="footer-logo" alt="VoidBit Software"><div>Software development &amp; experimentation</div></footer>
     </main>
 
 <script>
@@ -112,10 +48,10 @@
     const overlay = document.getElementById('overlay-msg');
     const scoreEl = document.getElementById('score-val');
     const bestEl = document.getElementById('best-val');
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const ACCENT = '#ef1734';
-    const ACCENT2 = '#b80018';
-    const MUTED = '#3a3a42';
+    const RED = '#ef1734';
+    const DEEP = '#b80018';
 
     const sprite = new Image();
     let spriteReady = false;
@@ -131,7 +67,7 @@
         canvas.width = W * DPR;
         canvas.height = H * DPR;
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-        groundY = H - 28;
+        groundY = H - 58;
     }
 
     const GRAVITY = 0.0022;
@@ -142,18 +78,30 @@
     try { best = parseInt(localStorage.getItem('voidRunnerBest') || '0', 10) || 0; } catch (e) { best = 0; }
     bestEl.textContent = best;
 
+    // Background stars are fixed so they don't change between runs
+    const stars = Array.from({ length: 46 }, (_, i) => ({
+        x: (i * 97.3) % 1000 / 1000,
+        y: ((i * 61.7) % 100) / 100,
+        z: 0.2 + ((i * 37) % 10) / 14
+    }));
+
     let state = 'idle'; // idle | running | dead
-    let player, obstacles, particles, speed, distance, score, lastTime, spawnTimer, groundOffset;
+    let player, obstacles, particles, trail, speed, distance, score, lastTime, spawnTimer, groundOffset, shake, flash, spin;
 
     function reset() {
-        player = { x: 46, y: 0, w: 26, h: 30, vy: 0, onGround: true, holding: false, squash: 1 };
+        player = { x: 52, y: 0, w: 36, h: 36, vy: 0, onGround: true, holding: false, squash: 1 };
+        player.y = groundY - player.h;
         obstacles = [];
         particles = [];
+        trail = [];
         speed = 0.26;
         distance = 0;
         score = 0;
         spawnTimer = 900;
         groundOffset = 0;
+        shake = 0;
+        flash = 0;
+        spin = 0;
         scoreEl.textContent = '0';
     }
 
@@ -161,11 +109,19 @@
         const canFly = score > 300;
         const roll = Math.random();
         if (canFly && roll < 0.3) {
-            obstacles.push({ type: 'flyer', x: W + 20, y: groundY - 66 - Math.random() * 18, w: 24, h: 18 });
+            obstacles.push({ type: 'flyer', x: W + 20, y: groundY - 66 - Math.random() * 18, w: 26, h: 22 });
         } else if (roll < 0.55) {
-            obstacles.push({ type: 'block', x: W + 20, w: 22, h: 46 });
+            obstacles.push({ type: 'spike', x: W + 20, w: 24, h: 44 });
         } else {
             obstacles.push({ type: 'block', x: W + 20, w: 22, h: 26 + Math.random() * 12 });
+        }
+    }
+
+    function burst(x, y, n, power, life) {
+        for (let i = 0; i < n; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const v = Math.random() * power;
+            particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - power * 0.3, life, max: life });
         }
     }
 
@@ -175,9 +131,8 @@
             player.vy = JUMP_V;
             player.onGround = false;
             player.squash = 1;
-            for (let i = 0; i < 6; i++) {
-                particles.push({ x: player.x + player.w / 2, y: groundY, vx: (Math.random() - 0.5) * 0.15, vy: -Math.random() * 0.1, life: 400, max: 400 });
-            }
+            spin = 0;
+            burst(player.x + player.w / 2, groundY, 6, 0.12, 400);
         }
         player.holding = true;
     }
@@ -193,13 +148,38 @@
 
     function die() {
         state = 'dead';
-        if (score > best) {
+        shake = reduceMotion ? 0 : 14;
+        flash = 1;
+        burst(player.x + player.w / 2, player.y + player.h / 2, 26, 0.35, 700);
+        const isBest = score > best;
+        if (isBest) {
             best = score;
             bestEl.textContent = best;
             try { localStorage.setItem('voidRunnerBest', String(best)); } catch (e) {}
         }
-        overlay.innerHTML = `<span class="big">Game over — ${score}</span><span>Space / Tap to try again</span>`;
+        overlay.innerHTML = `<span class="big">${isBest && score > 0 ? 'New best' : 'Game over'}: ${score}</span><span class="sub">Space or tap to run again</span>`;
         overlay.style.display = 'flex';
+        // keep animating the burst and shake after death
+        let t = performance.now();
+        (function after(now) {
+            const dt = Math.min(now - t, 40); t = now;
+            stepParticles(dt);
+            shake = Math.max(0, shake - dt * 0.03);
+            flash = Math.max(0, flash - dt * 0.004);
+            draw();
+            if (state === 'dead' && (particles.length || shake > 0 || flash > 0)) requestAnimationFrame(after);
+        })(t);
+    }
+
+    function stepParticles(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.life -= dt;
+            p.vy += 0.0006 * dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            if (p.life <= 0) particles.splice(i, 1);
+        }
     }
 
     function rectsOverlap(a, b) {
@@ -216,19 +196,24 @@
         speed = Math.min(0.62, 0.26 + distance * 0.000018);
         score = Math.floor(distance / 6);
         scoreEl.textContent = score;
-        groundOffset = (groundOffset + speed * dt) % 34;
+        groundOffset = (groundOffset + speed * dt) % 40;
 
         const g = GRAVITY * (player.holding && player.vy < 0 ? HOLD_GRAVITY_MULT : 1);
         player.vy += g * dt;
         player.y += player.vy * dt;
         const baseY = groundY - player.h;
+        if (!player.onGround) spin += dt * 0.0042;
         if (player.y >= baseY) {
-            if (!player.onGround) player.squash = 1.35;
+            if (!player.onGround) { player.squash = 1.35; burst(player.x + player.w / 2, groundY, 5, 0.1, 350); }
             player.y = baseY;
             player.vy = 0;
             player.onGround = true;
+            spin = 0;
         }
         if (player.squash > 1) player.squash = Math.max(1, player.squash - dt * 0.003);
+
+        trail.push({ x: player.x, y: player.y, r: spin, life: 1 });
+        if (trail.length > 7) trail.shift();
 
         spawnTimer -= dt;
         if (spawnTimer <= 0) {
@@ -236,128 +221,188 @@
             spawnTimer = Math.max(560, 1150 - distance * 0.03) + Math.random() * 400;
         }
 
-        const playerBox = { x: player.x + 4, y: player.y + 4, w: player.w - 8, h: player.h - 6 };
+        const playerBox = { x: player.x + 5, y: player.y + 5, w: player.w - 10, h: player.h - 8 };
         for (let i = obstacles.length - 1; i >= 0; i--) {
             const o = obstacles[i];
             o.x -= speed * dt;
             if (o.x + o.w < -10) { obstacles.splice(i, 1); continue; }
             const box = o.type === 'flyer'
-                ? { x: o.x, y: o.y, w: o.w, h: o.h }
-                : { x: o.x, y: groundY - o.h, w: o.w, h: o.h };
-            if (rectsOverlap(playerBox, box)) die();
+                ? { x: o.x + 3, y: o.y + 3, w: o.w - 6, h: o.h - 6 }
+                : { x: o.x + 2, y: groundY - o.h + 3, w: o.w - 4, h: o.h - 3 };
+            if (rectsOverlap(playerBox, box)) { die(); return; }
         }
 
-        for (let i = particles.length - 1; i >= 0; i--) {
-            const p = particles[i];
-            p.life -= dt;
-            p.x += p.vx * dt;
-            p.y += p.vy * dt;
-            if (p.life <= 0) particles.splice(i, 1);
-        }
-
+        stepParticles(dt);
+        shake = Math.max(0, shake - dt * 0.03);
         draw();
-        if (state === 'running') requestAnimationFrame(loop);
+        requestAnimationFrame(loop);
     }
 
-    function roundRect(x, y, w, h, r) {
+    // ---------- drawing ----------
+    function glowStroke(color, width, blur) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.lineJoin = 'round';
+        ctx.shadowColor = RED;
+        ctx.shadowBlur = blur;
+    }
+
+    function drawBackground() {
+        // stars
+        stars.forEach(st => {
+            const x = ((st.x * W - groundOffset * st.z * 1.2) % W + W) % W;
+            ctx.fillStyle = `rgba(255,255,255,${0.12 + st.z * 0.25})`;
+            const sz = st.z > 0.8 ? 2 : 1;
+            ctx.fillRect(x, st.y * (groundY - 20), sz, sz);
+        });
+
+        // horizon glow
+        const hg = ctx.createLinearGradient(0, groundY - 70, 0, groundY);
+        hg.addColorStop(0, 'rgba(184,0,24,0)');
+        hg.addColorStop(1, 'rgba(184,0,24,.22)');
+        ctx.fillStyle = hg;
+        ctx.fillRect(0, groundY - 70, W, 70);
+
+        // perspective floor
+        ctx.save();
         ctx.beginPath();
-        ctx.moveTo(x + r, y);
-        ctx.arcTo(x + w, y, x + w, y + h, r);
-        ctx.arcTo(x + w, y + h, x, y + h, r);
-        ctx.arcTo(x, y + h, x, y, r);
-        ctx.arcTo(x, y, x + w, y, r);
-        ctx.closePath();
-    }
-
-    function draw() {
-        ctx.clearRect(0, 0, W, H);
-
-        ctx.fillStyle = 'rgba(255,255,255,.05)';
-        for (let i = 0; i < 5; i++) {
-            const x = ((i * 137 - groundOffset * 3) % (W + 40)) - 20;
-            ctx.fillRect(x, 18 + (i % 3) * 14, 2, 2);
+        ctx.rect(0, groundY, W, H - groundY);
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(239,23,52,.28)';
+        ctx.lineWidth = 1;
+        const floorH = H - groundY;
+        // moving horizontal lines, spacing grows towards the viewer
+        for (let i = 0; i < 6; i++) {
+            const t = ((i + (groundOffset / 40)) % 6) / 6;
+            const y = groundY + Math.pow(t, 1.8) * floorH;
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
         }
+        // vertical lines converging at the horizon
+        const cx = W * 0.5;
+        for (let i = -14; i <= 14; i++) {
+            const shift = ((groundOffset * 0.9) % 40);
+            const bx = cx + i * 46 - shift * 1;
+            ctx.beginPath();
+            ctx.moveTo(cx + (bx - cx) * 0.12, groundY);
+            ctx.lineTo(bx, H);
+            ctx.stroke();
+        }
+        ctx.restore();
 
-        ctx.strokeStyle = MUTED;
-        ctx.lineWidth = 2;
+        // ground line
+        glowStroke(RED, 2, 10);
         ctx.beginPath();
         ctx.moveTo(0, groundY + 1);
         ctx.lineTo(W, groundY + 1);
         ctx.stroke();
+        ctx.shadowBlur = 0;
+    }
 
-        ctx.strokeStyle = 'rgba(255,255,255,.12)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        for (let x = -groundOffset; x < W; x += 34) {
-            ctx.moveTo(x, groundY + 1);
-            ctx.lineTo(x + 16, groundY + 1);
+    function drawObstacle(o) {
+        if (o.type === 'flyer') {
+            const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+            glowStroke(RED, 2, 12);
+            ctx.beginPath();
+            ctx.moveTo(cx, o.y); ctx.lineTo(o.x + o.w, cy);
+            ctx.lineTo(cx, o.y + o.h); ctx.lineTo(o.x, cy);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(o.x, cy); ctx.lineTo(o.x + o.w, cy);
+            ctx.moveTo(cx, o.y); ctx.lineTo(cx, o.y + o.h);
+            ctx.strokeStyle = 'rgba(255,255,255,.45)';
+            ctx.lineWidth = 1;
+            ctx.shadowBlur = 0;
+            ctx.stroke();
+        } else if (o.type === 'spike') {
+            const top = groundY - o.h;
+            glowStroke(RED, 2, 12);
+            ctx.beginPath();
+            ctx.moveTo(o.x, groundY); ctx.lineTo(o.x + o.w / 2, top); ctx.lineTo(o.x + o.w, groundY);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(184,0,24,.18)';
+            ctx.fill();
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = 'rgba(255,255,255,.4)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(o.x + o.w / 2, top); ctx.lineTo(o.x + o.w / 2, groundY);
+            ctx.stroke();
+        } else {
+            const top = groundY - o.h;
+            glowStroke('#f5f5f7', 2, 8);
+            ctx.shadowColor = 'rgba(255,255,255,.5)';
+            ctx.fillStyle = 'rgba(255,255,255,.06)';
+            ctx.fillRect(o.x, top, o.w, o.h);
+            ctx.strokeRect(o.x, top, o.w, o.h);
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = 'rgba(239,23,52,.7)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(o.x, top); ctx.lineTo(o.x + o.w, groundY);
+            ctx.moveTo(o.x + o.w, top); ctx.lineTo(o.x, groundY);
+            ctx.stroke();
         }
-        ctx.stroke();
+    }
+
+    function draw() {
+        ctx.save();
+        ctx.clearRect(0, 0, W, H);
+        if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+
+        drawBackground();
 
         particles.forEach(p => {
             ctx.globalAlpha = Math.max(0, p.life / p.max);
-            ctx.fillStyle = ACCENT;
+            ctx.fillStyle = Math.random() > 0.5 ? RED : '#fff';
             ctx.fillRect(p.x, p.y, 3, 3);
-            ctx.globalAlpha = 1;
         });
+        ctx.globalAlpha = 1;
 
-        obstacles.forEach(o => {
-            if (o.type === 'flyer') {
-                const grad = ctx.createLinearGradient(o.x, o.y, o.x, o.y + o.h);
-                grad.addColorStop(0, ACCENT);
-                grad.addColorStop(1, ACCENT2);
-                ctx.fillStyle = grad;
-                roundRect(o.x, o.y, o.w, o.h, 5);
-                ctx.fill();
-            } else {
-                const grad = ctx.createLinearGradient(o.x, groundY - o.h, o.x, groundY);
-                grad.addColorStop(0, '#e9e9ee');
-                grad.addColorStop(1, '#9a9aa2');
-                ctx.fillStyle = grad;
-                roundRect(o.x, groundY - o.h, o.w, o.h, 4);
-                ctx.fill();
-            }
-        });
+        obstacles.forEach(drawObstacle);
+        ctx.shadowBlur = 0;
 
-        drawPlayer();
-    }
+        if (state === 'running') {
+            trail.forEach((t, i) => drawSprite(t.x, t.y, t.r, 1, (i + 1) / trail.length * 0.18, false));
+        }
+        if (state !== 'dead') drawPlayer();
 
-    function drawPlayer() {
-        const px = player.x, py = player.y, pw = player.w, ph = player.h;
-        const sx = 1 / Math.sqrt(player.squash);
-        const sy = player.squash;
-        const tilt = player.onGround ? 0 : Math.max(-0.35, Math.min(0.35, player.vy * 0.35));
-        ctx.save();
-        ctx.translate(px + pw / 2, py + ph / 2);
-        ctx.rotate(tilt);
-        ctx.scale(sx, sy);
-        if (spriteReady) {
-            ctx.shadowColor = 'rgba(239,23,52,.55)';
-            ctx.shadowBlur = player.onGround ? 6 : 14;
-            ctx.drawImage(sprite, -pw / 2, -ph / 2, pw, ph);
-        } else {
-            const grad = ctx.createLinearGradient(0, -ph / 2, 0, ph / 2);
-            grad.addColorStop(0, ACCENT);
-            grad.addColorStop(1, ACCENT2);
-            ctx.fillStyle = grad;
-            roundRect(-pw / 2, -ph / 2, pw, ph, 7);
-            ctx.fill();
+        if (flash > 0) {
+            ctx.fillStyle = `rgba(239,23,52,${flash * 0.28})`;
+            ctx.fillRect(-20, -20, W + 40, H + 40);
         }
         ctx.restore();
     }
 
+    function drawSprite(x, y, rot, squash, alpha, glow) {
+        const pw = player.w, ph = player.h;
+        const sx = 1 / Math.sqrt(squash), sy = squash;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(x + pw / 2, y + ph / 2);
+        ctx.rotate(rot);
+        ctx.scale(sx, sy);
+        if (glow) { ctx.shadowColor = "rgba(239,23,52,1)"; ctx.shadowBlur = player.onGround ? 14 : 24; }
+        if (spriteReady) {
+            ctx.drawImage(sprite, -pw / 2, -ph / 2, pw, ph);
+        } else {
+            glowStroke(RED, 2, 8);
+            ctx.strokeRect(-pw / 2, -ph / 2, pw, ph);
+        }
+        ctx.restore();
+    }
+
+    function drawPlayer() {
+        drawSprite(player.x, player.y, player.onGround ? 0 : spin, player.squash, 1, true);
+    }
+
     function drawIdle() {
         resize();
-        ctx.clearRect(0, 0, W, H);
-        ctx.strokeStyle = MUTED;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(0, groundY + 1);
-        ctx.lineTo(W, groundY + 1);
-        ctx.stroke();
-        if (!player) player = { x: 46, y: groundY - 30, w: 26, h: 30, vy: 0, onGround: true, holding: false, squash: 1 };
-        drawPlayer();
-        overlay.innerHTML = `<span class="big">Void Runner</span><span>Space / Tap to start</span>`;
+        if (!player) reset();
+        player.y = groundY - player.h;
+        draw();
+        overlay.innerHTML = `<span class="big">Void Runner</span><span class="sub">Space or tap to start</span>`;
         overlay.style.display = 'flex';
     }
 
@@ -369,7 +414,7 @@
     window.addEventListener('keydown', e => {
         if (e.code === 'Space' || e.code === 'ArrowUp') {
             e.preventDefault();
-            startJump();
+            if (!e.repeat) startJump();
         }
     });
     window.addEventListener('keyup', e => {
@@ -380,8 +425,10 @@
     canvas.addEventListener('pointerleave', endJump);
 
     resize();
+    reset();
     drawIdle();
 })();
 </script>
+<script src="/script.js" defer></script>
 </body>
 </html>
